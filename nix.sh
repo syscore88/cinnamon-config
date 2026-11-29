@@ -444,7 +444,7 @@ ENABLED_APPLETS_LIST=(
 )
 [[ -d "$HOME/.local/share/cinnamon/applets/weather@mockturtl" ]] && ENABLED_APPLETS_LIST+=("'panel1:right:15:weather@mockturtl:15'")
 [[ -d "$HOME/.local/share/cinnamon/applets/sticky@scollins" ]] && ENABLED_APPLETS_LIST+=("'panel1:right:2:sticky@scollins:16'")
-[[ -d "$HOME/.local/share/cinnamon/applets/download-and-upload-speed@cardsurf" ]] && ENABLED_APPLETS_LIST+=("'panel1:right:13:download-and-upload-speed@cardsurf:17'")
+[[ -d "$HOME/.local/share/cinnamon/applets/download-and-upload-speed@cardsurf" ]] && ENABLED_APPLETS_LIST+=("'panel1:right:16:download-and-upload-speed@cardsurf:17'")
 [[ -d "$HOME/.local/share/cinnamon/applets/ScreenShot@tech71" ]] && ENABLED_APPLETS_LIST+=("'panel1:right:17:ScreenShot@tech71:18'")
 [[ -d "$HOME/.local/share/cinnamon/applets/spicy-clipboard-applet@Twilight0" ]] && ENABLED_APPLETS_LIST+=("'panel1:right:0:spicy-clipboard-applet@Twilight0:20'")
 
