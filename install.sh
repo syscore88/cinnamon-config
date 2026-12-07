@@ -73,7 +73,7 @@ cleanup_on_exit() {
     local do_reboot=0
     [ "$exit_code" -eq 0 ] && [ "${DO_REBOOT:-0}" = "1" ] && do_reboot=1
     if [ "${SUDO_READY:-0}" = "1" ]; then
-        sudo sh -c 'rm -f "$1" "$2"; systemctl try-restart polkit 2>/dev/null || true; if [ "$3" = 1 ]; then systemctl reboot 2>/dev/null || reboot; fi' _ \
+        sudo sh -c 'rm -f "$1" "$2"; systemctl try-restart polkit 2>/dev/null || true; if [ "$3" = 1 ]; then sync; systemctl reboot 2>/dev/null || reboot; fi' _ \
             "${RUN0_NOPASSWD_FILE:-/etc/polkit-1/rules.d/51-run0-nopasswd.rules}" \
             "/etc/sudoers.d/99-temp-installer" \
             "$do_reboot" || true
@@ -285,7 +285,7 @@ install_cinnamon_packages() {
     wait_for_pkg_lock
     if [[ "$OS_LIKE" == *"ubuntu"* || "$OS_LIKE" == *"debian"* ]]; then
         sudo apt-get update -yq || true
-        for pkg in accountsservice cinnamon-control-center dconf-cli; do
+        for pkg in accountsservice cinnamon-control-center dconf-cli dconf-gsettings-backend; do
             sudo apt-get install -yq "$pkg" || FAILED_PACKAGES+=("$pkg")
         done
     elif [[ "$OS_LIKE" == *"fedora"* ]]; then
@@ -391,6 +391,7 @@ disable_packagekit
 show_progress 1 $TOTAL_STEPS "$MSG_INSTALL"
 
 install_cinnamon_packages
+hash -r
 show_progress 2 $TOTAL_STEPS "$MSG_INSTALL"
 
 install_all_cinnamon_spices
@@ -425,15 +426,19 @@ chmod 644 "$wallpaper_PATH" 2>/dev/null || true
 
 show_progress 5 $TOTAL_STEPS "$MSG_OPTIMIZE"
 
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u "$CURRENT_USER" 2>/dev/null || id -u)}"
+if [[ -d "$RUNTIME_DIR" ]]; then
+    export XDG_RUNTIME_DIR="$RUNTIME_DIR"
+fi
+
 if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then
-    SESSION_PID=$(pgrep -u "$CURRENT_USER" cinnamon-session | head -n 1 || true)
+    SESSION_PID=$(pgrep -u "$CURRENT_USER" -f 'cinnamon-session' | head -n 1 || true)
     if [[ -n "$SESSION_PID" ]]; then
         DBUS_ADDR_FROM_ENVIRON="$(grep -z DBUS_SESSION_BUS_ADDRESS "/proc/$SESSION_PID/environ" 2>/dev/null | tr '\0' '\n' | grep ^DBUS_SESSION_BUS_ADDRESS= | cut -d= -f2- || true)"
         [[ -n "$DBUS_ADDR_FROM_ENVIRON" ]] && export DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR_FROM_ENVIRON"
     fi
 fi
 if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then
-    RUNTIME_DIR="/run/user/$(id -u "$CURRENT_USER" 2>/dev/null || id -u)"
     if [[ -S "$RUNTIME_DIR/bus" ]]; then
         export DBUS_SESSION_BUS_ADDRESS="unix:path=$RUNTIME_DIR/bus"
     fi
@@ -495,13 +500,29 @@ else
     ENABLED_EXTENSIONS_DCONF="@as []"
 fi
 
-if command -v dconf &>/dev/null; then
+load_dconf_file() {
+    local dump_file="$1"
     mkdir -p "$HOME/.config/dconf"
+    if [[ ! -w "$HOME/.config/dconf" ]] || { [[ -e "$HOME/.config/dconf/user" ]] && [[ ! -w "$HOME/.config/dconf/user" ]]; }; then
+        sudo chown -R "$CURRENT_USER:$(id -gn "$CURRENT_USER")" "$HOME/.config/dconf" 2>/dev/null || true
+    fi
+    if ${DBUS_WRAP[@]+"${DBUS_WRAP[@]}"} dconf load / < "$dump_file"; then
+        sync 2>/dev/null || true
+        return 0
+    fi
+    if command -v dbus-run-session >/dev/null 2>&1; then
+        if env -u DBUS_SESSION_BUS_ADDRESS dbus-run-session -- dconf load / < "$dump_file"; then
+            sync 2>/dev/null || true
+            return 0
+        fi
+    fi
+    return 1
+}
 
-    sed \
-        -e "s|__ENABLED_APPLETS__|${ENABLED_APPLETS_DCONF}|g" \
-        -e "s|__ENABLED_EXTENSIONS__|${ENABLED_EXTENSIONS_DCONF}|g" \
-        <<'DCONF_EOF' | ${DBUS_WRAP[@]+"${DBUS_WRAP[@]}"} dconf load / || true
+if command -v dconf &>/dev/null; then
+    shopt -u patsub_replacement 2>/dev/null || true
+    DCONF_TMP="$(mktemp)"
+    DCONF_CONTENT="$(cat <<'DCONF_EOF'
 [org/cinnamon]
 alttab-switcher-delay=100
 desktop-effects-close='fly'
@@ -517,6 +538,10 @@ panel-zone-symbolic-icon-sizes='[{"panelId": 1, "left": 28, "center": 28, "right
 panel-zone-text-sizes='[{"panelId": 1, "left": 9.5, "center": 0.0, "right": 0.0}]'
 panels-height=['1:29']
 window-effect-speed=1
+
+[org/cinnamon/desktop/background]
+picture-options='zoom'
+picture-uri='file://__WALLPAPER_PATH__'
 
 [org/cinnamon/desktop/input-sources]
 sources=[('xkb', 'pl')]
@@ -748,6 +773,15 @@ autostart=false
 connect-id=':0'
 no-overwrite=true
 DCONF_EOF
+    )"
+    DCONF_CONTENT="${DCONF_CONTENT//__ENABLED_APPLETS__/$ENABLED_APPLETS_DCONF}"
+    DCONF_CONTENT="${DCONF_CONTENT//__ENABLED_EXTENSIONS__/$ENABLED_EXTENSIONS_DCONF}"
+    DCONF_CONTENT="${DCONF_CONTENT//__WALLPAPER_PATH__/$wallpaper_PATH}"
+    printf '%s\n' "$DCONF_CONTENT" > "$DCONF_TMP"
+    if ! load_dconf_file "$DCONF_TMP"; then
+        log_warn "Nie udało się załadować ustawień dconf." "Failed to load dconf settings."
+    fi
+    rm -f "$DCONF_TMP"
 fi
 
 show_progress 7 $TOTAL_STEPS "$MSG_OPTIMIZE"
