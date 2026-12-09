@@ -549,9 +549,9 @@ sources=[('xkb', 'pl')]
 [org/cinnamon/desktop/interface]
 clock-show-date=true
 clock-show-seconds=true
-cursor-theme='ciemny'
-gtk-theme='ciemny'
-icon-theme='spox'
+cursor-theme='Ciemny'
+gtk-theme='Ciemny'
+icon-theme='Spox'
 toolkit-accessibility=false
 
 [org/cinnamon/desktop/sound]
@@ -610,7 +610,7 @@ cursor-blink=true
 cursor-blink-time=1200
 cursor-blink-timeout=10
 cursor-size=24
-cursor-theme='ciemny'
+cursor-theme='Ciemny'
 enable-animations=true
 font-name='Ubuntu 10'
 gtk-color-palette='black:white:gray50:red:purple:blue:light blue:green:yellow:orange:lavender:brown:goldenrod4:dodger blue:pink:light green:gray10:gray30:gray75:gray90'
@@ -620,10 +620,10 @@ gtk-im-module=''
 gtk-im-preedit-style='callback'
 gtk-im-status-style='callback'
 gtk-key-theme='Default'
-gtk-theme='ciemny'
+gtk-theme='Ciemny'
 gtk-timeout-initial=200
 gtk-timeout-repeat=20
-icon-theme='spox'
+icon-theme='Spox'
 menubar-accel='F10'
 menubar-detachable=false
 menus-have-tearoff=false
@@ -656,7 +656,7 @@ remove-old-trash-files=false
 [org/gnome/desktop/sound]
 event-sounds=false
 input-feedback-sounds=false
-theme-name='ciemny'
+theme-name='Ciemny'
 
 [org/gnome/desktop/wm/preferences]
 action-double-click-titlebar='toggle-maximize'
@@ -673,7 +673,7 @@ mouse-button-modifier='<Alt>'
 num-workspaces=4
 raise-on-click=true
 resize-with-right-button=true
-theme='ciemny'
+theme='Ciemny'
 titlebar-font='Ubuntu Medium 10'
 titlebar-uses-system-font=false
 visual-bell=false
